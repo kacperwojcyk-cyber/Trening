@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Siatka Gym">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Siatka Gym</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e;--warn:#f97316;--bad:#ef4444}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 80px)}
+h1{font-size:22px;margin:6px 0 2px}h2{font-size:18px;margin:18px 0 8px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+button{font:inherit;border:0;border-radius:12px;padding:12px 14px;background:var(--line);color:var(--txt)}
+button.pri{background:var(--acc);color:#111;font-weight:700}
+button.big{width:100%;padding:16px;font-size:18px;margin-top:8px}
+button.sm{padding:6px 10px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center}
+.sp{justify-content:space-between}
+.set{display:grid;grid-template-columns:44px 1fr 1fr 44px;gap:8px;align-items:center;margin:6px 0}
+.set input{width:100%;font:inherit;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1222;color:var(--txt);text-align:center}
+.set .lbl{color:var(--mut);font-size:13px;text-align:center}
+.done{background:var(--ok)!important;color:#052e12}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#0b1222;color:var(--mut);margin-right:4px}
+.sug{background:#0b1222;border-left:3px solid var(--acc);padding:8px 10px;border-radius:8px;margin:8px 0;font-size:15px}
+.sug.warn{border-color:var(--warn)}.sug.bad{border-color:var(--bad)}
+details summary{color:var(--acc);font-size:14px;cursor:pointer;margin-top:6px}
+details p{margin:6px 0;font-size:14px;color:#cbd5e1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0b1222;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;padding:14px 0;color:var(--mut)}
+nav button.on{color:var(--acc);font-weight:700}
+input[type=range]{width:100%}
+.pain{font-size:40px;font-weight:800;text-align:center}
+textarea{width:100%;min-height:60px;font:inherit;border-radius:10px;background:#0b1222;color:var(--txt);border:1px solid var(--line);padding:8px}
+.timer{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);z-index:9;box-shadow:0 4px 16px #0008;background:var(--acc);color:#111;font-weight:800;border-radius:99px;padding:10px 16px;font-size:20px;display:none}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="timer" id="timer" onclick="stopTimer()"></div>
+<nav>
+  <button id="nav-home" onclick="go('home')">Start</button>
+  <button id="nav-hist" onclick="go('hist')">Historia</button>
+  <button id="nav-set" onclick="go('set')">Ustawienia</button>
+</nav>
+<script>
+// ===== Plan =====
+const PLAN = {
+ A:{name:"Trening A – wybicie i pchanie",ex:[
+  {id:"boxjump",n:"Wskok na skrzynię",t:"power",s:3,r:4,u:"cm",inc:5,max:60,start:30,legs:1,rest:90,
+   d:"Zamach rękami, wyskok NA skrzynię, miękkie lądowanie, kolana nad palcami. Schodzisz, nie zeskakujesz. Każdy skok na 100%."},
+  {id:"mbthrow",n:"Rzut piłką lekarską zza głowy o ścianę",t:"power",s:3,r:5,u:"kg",inc:1,max:6,start:3,legs:0,rest:60,
+   d:"Lekki wykrok, 2–3 m od ściany. Rzut oburącz zza głowy z całego ciała, jak najmocniej."},
+  {id:"goblet",n:"Przysiad goblet do skrzyni",t:"str",s:3,lo:8,hi:12,u:"kg",inc:2,legs:1,rest:120,
+   d:"Hantel przy klatce, biodra w tył, lekki dotyk skrzyni i wstajesz. Wysokość skrzyni = najniżej bez bólu kolana."},
+  {id:"rdl",n:"Rumuński martwy ciąg (hantle)",t:"str",s:3,lo:8,hi:12,u:"kg/rękę",inc:2,legs:1,rest:120,
+   d:"Kolana lekko ugięte, biodra w tył, plecy proste, hantle do połowy piszczeli. Wracasz ściskając pośladki."},
+  {id:"dbbench",n:"Wyciskanie hantli na ławce",t:"str",s:3,lo:8,hi:12,u:"kg/rękę",inc:2,legs:0,rest:90,
+   d:"Łopatki ściągnięte, łokcie ok. 45° od tułowia, hantle do boku klatki."},
+  {id:"dbrow",n:"Wiosłowanie hantlem jednorącz",t:"str",s:3,lo:8,hi:12,u:"kg",inc:2,legs:0,rest:60,
+   d:"Kolano i ręka na ławce, ciągniesz hantel do biodra, łokieć blisko ciała. Powtórzenia na każdą rękę."},
+  {id:"calf",n:"Wspięcia na palce stojąc",t:"str",s:3,lo:12,hi:15,u:"kg",inc:2.5,legs:1,rest:60,
+   d:"Pełny zakres: pięta nisko, potem wysoko na palce, 1 s pauzy u góry."}
+ ]},
+ B:{name:"Trening B – biodra, tył uda i ciągnięcie",ex:[
+  {id:"kbswing",n:"Zamachy kettlebell",t:"power",s:3,r:10,u:"kg",inc:4,max:32,start:12,legs:1,rest:90,
+   d:"Biodra mocno w tył, kolana lekko ugięte, gwałtowny wyprost bioder. Kettlebell do klatki siłą bioder, nie rąk."},
+  {id:"legpress",n:"Suwnica (leg press)",t:"str",s:3,lo:10,hi:15,u:"kg",inc:5,legs:1,rest:120,
+   d:"Stopy na środku platformy, opuszczasz do kąta bez bólu (na start ok. 90°). Kolana nie uciekają do środka."},
+  {id:"hipthrust",n:"Hip thrust",t:"str",s:3,lo:8,hi:12,u:"kg",inc:5,legs:1,rest:90,
+   d:"Łopatki o ławkę, ciężar na biodrach z podkładką. Biodra w górę do linii z udami, 1 s ściśnięcia."},
+  {id:"legcurl",n:"Uginanie nóg na maszynie",t:"str",s:3,lo:10,hi:15,u:"kg",inc:2.5,legs:1,rest:60,
+   d:"Uginasz w 1 s, opuszczasz powoli w 3 s."},
+  {id:"landmine",n:"Wyciskanie landmine jednorącz w klęku",t:"str",s:3,lo:8,hi:12,u:"kg",inc:2.5,legs:0,rest:60,
+   d:"Klęk jednonóż, wypychasz koniec sztangi w górę i do przodu. Powtórzenia na każdą rękę."},
+  {id:"pulldown",n:"Ściąganie drążka wyciągu do klatki",t:"str",s:3,lo:8,hi:12,u:"kg",inc:2.5,legs:0,rest:90,
+   d:"Chwyt nieco szerzej niż barki, klatka do góry, drążek do górnej części klatki."},
+  {id:"facepull",n:"Face pull na wyciągu",t:"str",s:2,lo:12,hi:15,u:"kg",inc:2.5,legs:0,rest:45,
+   d:"Lina na wysokości twarzy, ciągniesz do czoła, łokcie wysoko, kciuki do tyłu. Lekki ciężar."},
+  {id:"pallof",n:"Pallof press",t:"str",s:2,lo:10,hi:12,u:"kg",inc:2.5,legs:0,rest:45,
+   d:"Bokiem do wyciągu, wypychasz ręce przed siebie i trzymasz 2 s bez obrotu. Powtórzenia na każdą stronę."}
+ ]}
+};
+
+// ===== Storage =====
+const KEY="siatka-gym-v1";
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{sessions:[]}}catch(e){return {sessions:[]}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){alert("Nie udało się zapisać: "+e)}}
+let DB=load();
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
+
+// ===== Suggestion engine =====
+const roundTo=(v,inc)=>Math.max(0,Math.round(v/inc)*inc);
+function entries(exId){ // newest first
+  const out=[];
+  for(const s of [...DB.sessions].sort((a,b)=>b.date.localeCompare(a.date))){
+    const e=s.ex.find(x=>x.id===exId);
+    if(e&&e.sets.some(st=>st.reps>0)) out.push({...e,pain:s.pain,date:s.date});
+  }
+  return out;
+}
+function suggest(ex){
+  const h=entries(ex.id), last=h[0];
+  if(ex.t==="power"){
+    if(!last) return {w:ex.start,reps:Array(ex.s).fill(ex.r),msg:`Start: ${ex.start} ${ex.u}. Jakość ważniejsza niż wysokość/ciężar.`,lvl:""};
+    const w=last.sets.find(s=>s.reps>0).w ?? ex.start;
+    if(ex.legs&&last.pain>=5) return {w,reps:Array(ex.s).fill(0),msg:"Ból kolana ≥5 na ostatnim treningu – dziś POMIŃ to ćwiczenie.",lvl:"bad",skip:1};
+    if(ex.legs&&last.pain>=3) return {w,reps:Array(ex.s).fill(ex.r),msg:`Ból kolana ${last.pain}/10 – zostań przy ${w} ${ex.u}, bez zwiększania.`,lvl:"warn"};
+    const prev=h[1];
+    const full=e=>e.sets.filter(s=>s.reps>=ex.r).length>=ex.s;
+    if(prev&&full(last)&&full(prev)&&last.pain<=1&&prev.pain<=1&&w<ex.max){
+      const nw=Math.min(ex.max,w+ex.inc);
+      return {w:nw,reps:Array(ex.s).fill(ex.r),msg:`2 treningi bez bólu – możesz podnieść do ${nw} ${ex.u}. Jeśli technika się psuje, wróć do ${w}.`,lvl:""};
+    }
+    return {w,reps:Array(ex.s).fill(ex.r),msg:`Zostań przy ${w} ${ex.u}, ${ex.s}×${ex.r}, każde powtórzenie na 100%.`,lvl:""};
+  }
+  // strength – double progression
+  if(!last) return {w:null,reps:Array(ex.s).fill(ex.lo),msg:`Pierwszy raz: dobierz ciężar, przy którym ${ex.lo} powtórzeń zostawia 2–3 w zapasie. Pierwsze 2 tygodnie lżej, ucz się techniki.`,lvl:""};
+  const done=last.sets.filter(s=>s.reps>0);
+  const w=done[0].w||0;
+  const minR=Math.min(...done.map(s=>s.reps));
+  const allSets=done.length>=ex.s;
+  if(ex.legs&&last.pain>=5){
+    let nw=roundTo(w*0.9,ex.inc); if(nw>=w&&w>0) nw=Math.max(0,w-ex.inc);
+    return {w:nw,reps:Array(ex.s).fill(ex.lo),msg:`Ból kolana ${last.pain}/10 – cofamy: ${nw} ${ex.u} × ${ex.lo}. Zakres ruchu tylko bez bólu.`,lvl:"bad"};
+  }
+  if(ex.legs&&last.pain>=3){
+    return {w,reps:done.map(s=>s.reps).concat(Array(Math.max(0,ex.s-done.length)).fill(minR)).slice(0,ex.s),msg:`Ból kolana ${last.pain}/10 – powtórz to samo, bez progresji.`,lvl:"warn"};
+  }
+  if(allSets&&done.every(s=>s.reps>=ex.hi)){
+    const nw=w+ex.inc;
+    return {w:nw,reps:Array(ex.s).fill(ex.lo),msg:`Wszystkie serie na ${ex.hi}! Więcej ciężaru: ${nw} ${ex.u} × ${ex.lo}.`,lvl:""};
+  }
+  if(minR<ex.lo){
+    const prev=h[1];
+    const prevBelow=prev&&prev.sets.filter(s=>s.reps>0).some(s=>s.reps<ex.lo)&&(prev.sets.find(s=>s.reps>0).w===w);
+    if(prevBelow){
+      let nw=roundTo(w*0.95,ex.inc); if(nw>=w) nw=Math.max(0,w-ex.inc);
+      return {w:nw,reps:Array(ex.s).fill(ex.lo),msg:`Drugi raz poniżej ${ex.lo} – lekko w dół: ${nw} ${ex.u}.`,lvl:"warn"};
+    }
+    return {w,reps:Array(ex.s).fill(ex.lo),msg:`Ostatnio poniżej ${ex.lo}. Ten sam ciężar, cel: ${ex.lo} w każdej serii.`,lvl:""};
+  }
+  const t=Math.min(ex.hi,minR+1);
+  const reps=Array.from({length:ex.s},(_,i)=>{const r=(done[i]||{}).reps||minR;return Math.min(ex.hi,Math.max(t,r));});
+  return {w,reps,msg:`Ten sam ciężar ${w} ${ex.u}. Cel: ${reps.join(" / ")} powtórzeń.`,lvl:""};
+}
+
+// ===== UI state =====
+let view="home", cur=null;
+const $=s=>document.querySelector(s);
+const today=()=>new Date().toISOString().slice(0,10);
+const fmtD=d=>new Date(d).toLocaleDateString("pl-PL",{weekday:"short",day:"numeric",month:"short"});
+function nextType(){const s=[...DB.sessions].sort((a,b)=>b.date.localeCompare(a.date))[0];return !s?"A":(s.type==="A"?"B":"A");}
+function go(v){view=v;render();window.scrollTo(0,0)}
+
+function startWorkout(type){
+  const p=PLAN[type];
+  cur={type,date:new Date().toISOString(),pain:0,note:"",ex:p.ex.map(ex=>{
+    const sg=suggest(ex);
+    return {id:ex.id,sg,sets:sg.reps.map(r=>({reps:sg.skip?0:r,w:sg.w,ok:false}))};
+  })};
+  localStorage.setItem(KEY+"-draft",JSON.stringify(cur));
+  go("work");
+}
+function saveDraft(){if(cur)localStorage.setItem(KEY+"-draft",JSON.stringify(cur))}
+function upd(i,j,f,v){cur.ex[i].sets[j][f]=v===""?null:Number(String(v).replace(",","."));saveDraft()}
+function tick(i,j){const st=cur.ex[i].sets[j];st.ok=!st.ok;saveDraft();render();
+  if(st.ok){const ex=PLAN[cur.type].ex[i];startTimer(ex.rest)}}
+function addSet(i){const s=cur.ex[i].sets;const l=s[s.length-1]||{reps:0,w:null};s.push({reps:l.reps,w:l.w,ok:false});saveDraft();render()}
+function finish(){
+  const s={type:cur.type,date:cur.date,pain:cur.pain,note:cur.note,ex:cur.ex.map(e=>({id:e.id,sets:e.sets.filter(x=>x.ok||x.reps>0).map(x=>({reps:x.ok?(x.reps||0):0,w:x.w}))}))};
+  // only ticked sets count as done
+  s.ex.forEach(e=>e.sets=e.sets.filter(x=>x.reps>0));
+  DB.sessions.push(s);save();localStorage.removeItem(KEY+"-draft");cur=null;stopTimer();go("home");
+}
+function cancelWorkout(){if(confirm("Porzucić ten trening bez zapisu?")){cur=null;localStorage.removeItem(KEY+"-draft");stopTimer();go("home")}}
+
+// rest timer
+let tmr=null,tEnd=0;
+function startTimer(sec){stopTimer();tEnd=Date.now()+sec*1000;const el=$("#timer");el.style.display="block";
+  const f=()=>{const left=Math.round((tEnd-Date.now())/1000);if(left<=0){el.textContent="Seria!";if(navigator.vibrate)navigator.vibrate(300);setTimeout(stopTimer,3000);clearInterval(tmr);return}
+  el.textContent=`⏱ ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`};f();tmr=setInterval(f,500)}
+function stopTimer(){clearInterval(tmr);$("#timer").style.display="none"}
+
+// ===== Views =====
+function render(){
+  ["home","hist","set"].forEach(v=>$("#nav-"+v).classList.toggle("on",view===v));
+  $("nav").style.display=view==="work"?"none":"flex";
+  const a=$("#app");
+  if(view==="home") a.innerHTML=homeV();
+  if(view==="work") a.innerHTML=workV();
+  if(view==="hist") a.innerHTML=histV();
+  if(view==="set") a.innerHTML=setV();
+}
+function homeV(){
+  const n=nextType(), s=[...DB.sessions].sort((a,b)=>b.date.localeCompare(a.date));
+  const draft=localStorage.getItem(KEY+"-draft");
+  const wk=s.filter(x=>Date.now()-new Date(x.date)<7*864e5).length;
+  let h=`<h1>Siatka Gym</h1><div class="mut">Siłownia pod siatkówkę · A/B na zmianę</div>`;
+  if(draft) h+=`<div class="card"><b>Masz niedokończony trening.</b><button class="pri big" onclick="cur=JSON.parse(localStorage.getItem(KEY+'-draft'));go('work')">Wróć do treningu</button></div>`;
+  h+=`<div class="card"><div class="mut">Następny</div><h2 style="margin:4px 0">${PLAN[n].name}</h2>
+  <div class="mut">${s[0]?`Ostatni: ${s[0].type}, ${fmtD(s[0].date)} · ból kolana ${s[0].pain}/10`:"Pierwszy trening – powodzenia!"}</div>
+  <div class="mut">W tym tygodniu: ${wk} trening(i)</div>
+  <button class="pri big" onclick="startWorkout('${n}')">Zacznij trening ${n}</button>
+  <button class="big" onclick="startWorkout('${n==="A"?"B":"A"}')">Zrób jednak ${n==="A"?"B":"A"}</button></div>
+  <div class="card mut">Zasady: 48 h między siłowniami, bez siłowni dzień przed meczem. Rozgrzewka 10–12 min: rower, rolowanie czworogłowych, mostek, guma.</div>`;
+  return h;
+}
+function workV(){
+  const p=PLAN[cur.type];
+  let h=`<div class="row sp"><h1>Trening ${cur.type}</h1><button class="sm" onclick="cancelWorkout()">Porzuć</button></div>
+  <div class="mut">Wpisz faktyczne powtórzenia i ciężar, potem ✓ przy serii (włącza się licznik przerwy).</div>`;
+  p.ex.forEach((ex,i)=>{
+    const e=cur.ex[i],sg=e.sg;
+    h+=`<div class="card"><b>${i+1}. ${ex.n}</b><div>
+      <span class="tag">${ex.t==="power"?`${ex.s}×${ex.r}`:`${ex.s}×${ex.lo}–${ex.hi}`}</span>
+      <span class="tag">przerwa ${ex.rest}s</span>${ex.legs?'<span class="tag">nogi</span>':""}</div>
+      <div class="sug ${sg.lvl}">${sg.msg}</div>
+      <div class="set"><div></div><div class="lbl">powt.</div><div class="lbl">${ex.u}</div><div></div></div>`;
+    e.sets.forEach((st,j)=>{
+      h+=`<div class="set"><div class="lbl">S${j+1}</div>
+      <input inputmode="numeric" value="${st.reps??""}" onchange="upd(${i},${j},'reps',this.value)">
+      <input inputmode="decimal" value="${st.w??""}" placeholder="?" onchange="upd(${i},${j},'w',this.value)">
+      <button class="${st.ok?"done":""}" onclick="tick(${i},${j})">✓</button></div>`;
+    });
+    h+=`<div class="row sp"><details><summary>Jak to robić?</summary><p>${ex.d}</p></details><button class="sm" onclick="addSet(${i})">+ seria</button></div></div>`;
+  });
+  h+=`<div class="card"><b>Ból kolana po treningu (0–10)</b>
+    <div class="pain" id="pv">${cur.pain}</div>
+    <input type="range" min="0" max="10" value="${cur.pain}" oninput="cur.pain=+this.value;$('#pv').textContent=this.value;saveDraft()">
+    <div class="mut">0 = nic, 3–4 = bez progresji nóg, 5+ = cofnięcie i bez skoków. Jeśli kolano się ugnie lub spuchnie – przerwij.</div>
+    <h2>Notatka</h2><textarea oninput="cur.note=this.value;saveDraft()" placeholder="np. skrzynia 35 cm, lewe kolano odcięło przy suwnicy">${cur.note||""}</textarea>
+    <button class="pri big" onclick="finish()">Zapisz trening</button></div>`;
+  return h;
+}
+function exName(id){for(const t of "AB")for(const e of PLAN[t].ex)if(e.id===id)return e;return{n:id,u:""}}
+function histV(){
+  const s=[...DB.sessions].sort((a,b)=>b.date.localeCompare(a.date));
+  let h=`<h1>Historia</h1><div class="mut">${s.length} treningów</div>`;
+  if(!s.length) h+=`<div class="card mut">Jeszcze nic. Po pierwszym treningu zobaczysz tu wyniki.</div>`;
+  s.forEach(x=>{
+    const idx=DB.sessions.indexOf(x);
+    h+=`<div class="card"><div class="row sp"><b>${x.type} · ${fmtD(x.date)}</b><span class="tag">kolano ${x.pain}/10</span></div><table>`;
+    x.ex.filter(e=>e.sets.length).forEach(e=>{const m=exName(e.id);
+      h+=`<tr><td>${m.n}</td><td style="text-align:right">${e.sets.map(st=>st.reps+(st.w!=null?"×"+st.w:"")).join(", ")} ${m.u}</td></tr>`});
+    h+=`</table>${x.note?`<div class="mut" style="margin-top:6px">${x.note.replace(/</g,"&lt;")}</div>`:""}
+    <button class="sm" style="margin-top:8px" onclick="if(confirm('Usunąć ten trening?')){DB.sessions.splice(${idx},1);save();render()}">Usuń</button></div>`;
+  });
+  return h;
+}
+function setV(){
+  return `<h1>Ustawienia</h1>
+  <div class="card"><b>Kopia zapasowa</b><div class="mut">Dane są tylko w tym telefonie. Raz na jakiś czas zrób kopię (np. do Plików / iCloud).</div>
+  <button class="big" onclick="exportData()">Eksportuj dane (plik .json)</button>
+  <label class="big" style="display:block;text-align:center;background:var(--line);border-radius:12px;padding:16px;margin-top:8px">Importuj z pliku
+  <input type="file" accept="application/json,.json" style="display:none" onchange="importData(this.files[0])"></label></div>
+  <div class="card"><b>Na ekran główny iPhone'a</b><div class="mut">Otwórz w Safari → przycisk Udostępnij → „Do ekranu początkowego”. Uruchamiaj potem z ikonki – dane zostają.</div></div>
+  <div class="card"><button class="big" style="background:var(--bad)" onclick="if(confirm('Na pewno usunąć WSZYSTKIE dane?')){DB={sessions:[]};save();render()}">Wyczyść wszystkie dane</button></div>
+  <div class="mut">Wersja 1.0</div>`;
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify(DB,null,1)],{type:"application/json"});
+  const f=new File([blob],`siatka-gym-${today()}.json`,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;a.click();
+}
+function importData(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.sessions))throw 0;
+  if(confirm(`Wczytać ${d.sessions.length} treningów? Obecne dane zostaną zastąpione.`)){DB=d;save();render()}}catch(e){alert("To nie jest plik kopii z tej aplikacji.")}};r.readAsText(file)}
+
+if("serviceWorker" in navigator && location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+render();
+</script>
+</body>
+</html>
